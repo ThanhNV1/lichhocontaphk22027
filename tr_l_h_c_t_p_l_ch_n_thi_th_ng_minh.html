@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyFlow AI - Lịch Học & Ôn Thi Thông Minh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        primary: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' },
+                        accent: { 50: '#f0fdfa', 500: '#14b8a6', 600: '#0d9488' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: linear-gradient(135deg, #f0f4ff 0%, #fdf2f8 40%, #f0fdfa 100%);
+            color: #0f172a; 
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .calendar-day { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .calendar-day:hover { transform: translateY(-2px); box-shadow: 0 8px 16px -4px rgb(99 102 241 / 0.15); z-index: 10; }
+        .glass-card { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 backdrop-blur-md text-white p-2 rounded-xl shadow-inner border border-white/30">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-white leading-tight tracking-tight">StudyFlow AI</h1>
+                    <p class="text-xs text-indigo-100 font-medium">Lộ trình ôn thi 10/05/2027 • Đã nạp Giáo trình Nhân học</p>
+                </div>
+            </div>
+
+            <!-- Countdown Badge -->
+            <div class="hidden md:flex items-center gap-4">
+                <div class="bg-white/15 backdrop-blur-md border border-white/25 px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm" title="Chuỗi ngày điểm danh học liên tục">
+                    <span class="text-sm">🔥</span>
+                    <span class="text-sm font-bold text-amber-200" id="header-streak-count">0 ngày</span>
+                </div>
+                <div class="bg-white/15 backdrop-blur-md border border-white/25 px-3.5 py-1.5 rounded-full flex items-center gap-2 shadow-sm">
+                    <i data-lucide="clock" class="w-4 h-4 text-amber-300"></i>
+                    <span class="text-sm font-semibold text-white" id="exam-countdown">Đang tính ngày...</span>
+                </div>
+                <button onclick="openAIModal('chat')" class="bg-white text-indigo-700 hover:bg-indigo-50 px-4 py-2 rounded-xl text-sm font-bold shadow-md flex items-center gap-2 transition transform hover:scale-105">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-pink-500"></i>
+                    <span>Trợ lý AI</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Calendar & Quick Schedule (8 cols) -->
+        <div class="lg:col-span-8 flex flex-col gap-6">
+            
+            <!-- Month Controls & Legend -->
+            <div class="glass-card p-4 rounded-2xl border border-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center justify-between sm:justify-start gap-4">
+                    <button onclick="changeMonth(-1)" class="p-2 hover:bg-indigo-50 rounded-xl text-indigo-600 transition border border-indigo-100">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <h2 id="current-month-year" class="text-lg font-bold bg-gradient-to-r from-indigo-600 to-pink-600 bg-clip-text text-transparent min-w-[160px] text-center">Tháng 12, 2026</h2>
+                    <button onclick="changeMonth(1)" class="p-2 hover:bg-indigo-50 rounded-xl text-indigo-600 transition border border-indigo-100">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Legend -->
+                <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+                    <span class="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Lịch trường</span>
+                    <span class="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Tự học mới</span>
+                    <span class="flex items-center gap-1.5 bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Ôn lặp lại (SR)</span>
+                    <span class="flex items-center gap-1.5 bg-rose-50 text-rose-700 px-2.5 py-1 rounded-full"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Ngày thi</span>
+                </div>
+            </div>
+
+            <!-- Calendar Grid -->
+            <div class="glass-card rounded-2xl border border-white shadow-md overflow-hidden">
+                <!-- Day Names -->
+                <div class="grid grid-cols-7 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50 text-center text-xs font-bold text-indigo-700 py-3">
+                    <div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div class="text-rose-500">CN</div>
+                </div>
+                <!-- Days -->
+                <div id="calendar-grid" class="grid grid-cols-7 auto-rows-fr gap-px bg-slate-200/70">
+                    <!-- JS will populate days here -->
+                </div>
+            </div>
+
+            <!-- Timetable Reference Card -->
+            <div class="glass-card rounded-2xl border border-white shadow-md p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <span class="p-1.5 bg-gradient-to-br from-indigo-500 to-purple-500 text-white rounded-lg shadow-sm">
+                            <i data-lucide="book-open" class="w-4 h-4"></i>
+                        </span>
+                        Danh sách môn học (HK2 2026-2027)
+                    </h3>
+                    <span class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">Sáng: T1 (7h00) • Chiều: T6 (13h00)</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-y border-slate-200">
+                            <tr>
+                                <th class="px-3 py-2.5">Môn học</th>
+                                <th class="px-3 py-2.5 text-center">TC</th>
+                                <th class="px-3 py-2.5">Phòng</th>
+                                <th class="px-3 py-2.5 text-right">Học sâu với AI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subjects-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Selected Day Detail & AI Actions (4 cols) -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+            
+            <!-- Streak & Daily Check-in Card -->
+            <div class="glass-card rounded-2xl border border-amber-200 shadow-md p-4 bg-gradient-to-br from-amber-50 via-orange-50/60 to-white">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-md text-2xl">
+                            🔥
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-bold text-orange-600 uppercase tracking-wider">Chuỗi ngày học</p>
+                            <h3 class="text-2xl font-extrabold text-slate-900 leading-none mt-0.5"><span id="card-streak-count">0</span> <span class="text-sm font-semibold text-slate-500">ngày liên tiếp</span></h3>
+                        </div>
+                    </div>
+                    <button id="checkin-btn" onclick="checkInToday()" class="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition transform hover:scale-105 shrink-0">
+                        Điểm danh ngay
+                    </button>
+                </div>
+                <div class="mt-3 pt-3 border-t border-amber-200/60 flex items-center justify-between text-xs text-slate-600">
+                    <span>Kỷ lục cao nhất: <b class="text-orange-600" id="best-streak-count">0</b> ngày</span>
+                    <span id="checkin-status" class="font-medium text-amber-700">Chưa điểm danh hôm nay</span>
+                </div>
+            </div>
+
+            <!-- Selected Date Card -->
+            <div class="glass-card rounded-2xl border border-white shadow-md p-5 sticky top-24">
+                <div class="flex items-center justify-between pb-4 border-b border-indigo-100">
+                    <div>
+                        <p class="text-xs font-bold text-pink-600 uppercase tracking-wider" id="selected-day-weekday">Thứ Hai</p>
+                        <h3 class="text-xl font-bold text-slate-900" id="selected-day-title">28/12/2026</h3>
+                    </div>
+                    <button onclick="openAddTaskModal()" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-3.5 py-2 rounded-xl shadow-md transition flex items-center gap-1.5 text-sm font-semibold transform hover:scale-105">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Thêm lịch</span>
+                    </button>
+                </div>
+
+                <!-- Tasks for Selected Date -->
+                <div id="selected-day-events" class="mt-4 space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                    <!-- Populated by JS -->
+                </div>
+
+                <!-- AI Schedule Optimizer Box -->
+                <div class="mt-6 bg-gradient-to-br from-indigo-500/10 via-purple-500/10 to-pink-500/10 rounded-xl p-4 border border-purple-200">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-gradient-to-br from-indigo-600 to-pink-500 p-2 rounded-lg shadow-sm text-white">
+                            <i data-lucide="bot" class="w-5 h-5"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-sm text-slate-800">Tối ưu lịch học bằng AI</h4>
+                            <p class="text-xs text-slate-600 mt-1">AI sẽ kiểm tra trùng giờ, áp lực ôn tập và giải đáp kiến thức Nhân học.</p>
+                            <button onclick="aiOptimizeDay()" class="mt-3 w-full bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 text-xs font-bold py-2 rounded-lg transition flex items-center justify-center gap-1.5 shadow-sm">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                Kiểm tra & Gợi ý giờ rảnh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile AI Button -->
+            <button onclick="openAIModal('chat')" class="md:hidden w-full bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white py-3 rounded-xl font-bold shadow-md flex items-center justify-center gap-2">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                Mở Trợ lý AI
+            </button>
+        </div>
+    </main>
+
+    <!-- Add Study Task Modal (with Spaced Repetition) -->
+    <div id="add-task-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5 text-emerald-600"></i>
+                    Thêm lịch tự học & Ôn lặp lại
+                </h3>
+                <button onclick="closeAddTaskModal()" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="add-task-form" onsubmit="saveNewTask(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày học đầu tiên</label>
+                    <input type="date" id="task-date" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Môn học</label>
+                    <select id="task-subject" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Câu hỏi / Chủ đề cần nhớ</label>
+                    <textarea id="task-topic" rows="2" required placeholder="VD: Phân biệt văn hóa và văn minh..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Đáp án / 3-5 từ khóa cốt lõi (tùy chọn để tự kiểm tra)</label>
+                    <textarea id="task-answer" rows="2" placeholder="VD: Văn hóa (tinh thần, dân tộc, tích lũy) vs Văn minh (vật chất, kỹ thuật, thời đại)..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Giờ dự kiến</label>
+                        <input type="time" id="task-time" value="19:30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Thời lượng (phút)</label>
+                        <input type="number" id="task-duration" value="45" min="15" step="15" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+                    <div class="font-semibold flex items-center gap-1.5 mb-1">
+                        <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                        Tự động gắn nhiệm vụ Active Recall + Feynman đến 10/05/2027
+                    </div>
+                    Mỗi mốc <b>+1, +3, +7, +14, +30, +60 ngày</b> sẽ tự động kèm hướng dẫn cách học riêng (Gợi nhớ chủ động, Tự giảng lại Feynman, Hỏi sâu Elaboration & Học xen kẽ Interleaving).
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeAddTaskModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Hủy</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm">Lưu & Tạo lịch ôn</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- AI Assistant Modal -->
+    <div id="ai-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-gradient-to-r from-indigo-600 to-teal-500 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    <div>
+                        <h3 class="font-bold leading-tight">Gia sư & Trợ lý Lịch học AI</h3>
+                        <p class="text-[11px] text-indigo-100">Hỗ trợ giải thích kiến thức & tối ưu thời gian</p>
+                    </div>
+                </div>
+                <button onclick="closeAIModal()" class="text-white/80 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <!-- Chat Area -->
+            <div id="ai-chat-history" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50">
+                <div class="flex gap-3">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-pink-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <i data-lucide="bot" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 text-sm text-slate-700 shadow-sm max-w-[85%]">
+                        Chào bạn! Tôi đã nắm rõ thời khóa biểu các môn đến hết tháng 4/2027, mục tiêu thi ngày <b>10/05/2027</b>, và đã được nạp kiến thức cốt lõi từ giáo trình <b>Nhân học đại cương (NXB ĐH Huế, 2016)</b>.
+                        <br><br>Bạn muốn tôi <b>giải thích chương nào của môn Nhân học</b> (đối tượng, phương pháp điền dã, chủng tộc, tộc người, văn hóa, ngôn ngữ...), hay <b>sắp xếp lại lịch tự học</b>?
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Area -->
+            <form onsubmit="sendAIMessage(event)" class="p-4 bg-white border-t border-slate-200 flex gap-2">
+                <input type="text" id="ai-input" placeholder="Nhập câu hỏi môn học hoặc yêu cầu xếp lịch..." class="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                <button type="submit" id="ai-send-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-medium text-sm flex items-center gap-1.5 transition shrink-0">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Gửi</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">Thông báo</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DỮ LIỆU MÔN HỌC & THỜI KHÓA BIỂU GỐC
+        // ==========================================
+        const EXAM_DATE = new Date('2027-05-10');
+        const PERIOD_TIMES = {
+            1: '07:00', 2: '07:55', 3: '08:50', 4: '09:55', 5: '10:50',
+            6: '13:00', 7: '13:55', 8: '14:50', 9: '15:55', 10: '16:50'
+        };
+        const PERIOD_END_TIMES = {
+            2: '08:45', 4: '10:45', 5: '11:40', 8: '15:40', 9: '16:45', 10: '17:40'
+        };
+
+        const SUBJECTS = [
+            { id: 'vh7057', name: 'Các lý thuyết văn hóa học', credits: 3, code: '20262VH7057-02', room: 'Tg.801', color: 'bg-blue-100 text-blue-800 border-blue-200', badge: 'bg-blue-500' },
+            { id: 'ct6003', name: 'Chủ nghĩa xã hội khoa học', credits: 2, code: '20262CT6003-01', room: 'NVH', color: 'bg-indigo-100 text-indigo-800 border-indigo-200', badge: 'bg-indigo-500' },
+            { id: 'ct6006', name: 'Đường lối văn hóa văn nghệ của Đảng CSVN', credits: 2, code: '20262CT6006-03', room: 'Tg.705', color: 'bg-violet-100 text-violet-800 border-violet-200', badge: 'bg-violet-500' },
+            { id: 'ct6002', name: 'Kinh tế chính trị Mác - Lênin', credits: 2, code: '20262CT6002-01', room: 'NVH', color: 'bg-sky-100 text-sky-800 border-sky-200', badge: 'bg-sky-500' },
+            { id: 'vh6007', name: 'Lịch sử văn hóa Việt Nam', credits: 3, code: '20262VH6007-02', room: 'Bg.201', color: 'bg-cyan-100 text-cyan-800 border-cyan-200', badge: 'bg-cyan-500' },
+            { id: 'vh6014', name: 'Nhân học văn hóa', credits: 2, code: '20262VH6014-01', room: 'Tg.801', color: 'bg-teal-100 text-teal-800 border-teal-200', badge: 'bg-teal-500' },
+            { id: 'vh6045', name: 'Nhập môn văn hóa đối ngoại', credits: 3, code: '20262VH6045-01', room: 'Bg.108', color: 'bg-emerald-100 text-emerald-800 border-emerald-200', badge: 'bg-emerald-500' },
+            { id: 'vh6017', name: 'Phong tục tập quán Việt Nam', credits: 2, code: '20262VH6017-01', room: 'Tg.801', color: 'bg-amber-100 text-amber-800 border-amber-200', badge: 'bg-amber-500' },
+            { id: 'vh6004', name: 'Xã hội học văn hóa', credits: 2, code: '20262VH6004-02', room: 'Bg.307', color: 'bg-rose-100 text-rose-800 border-rose-200', badge: 'bg-rose-500' }
+        ];
+
+        // Hàm sinh các buổi học cố định từ khoảng ngày và thứ (1=T2, 2=T3, 3=T4, 4=T5, 5=T6)
+        function generateSchoolEvents() {
+            const events = [];
+            const addRange = (subjectId, startStr, endStr, jsDay, pStart, pEnd, room) => {
+                const sub = SUBJECTS.find(s => s.id === subjectId);
+                let curr = new Date(startStr);
+                const end = new Date(endStr);
+                while (curr <= end) {
+                    if (curr.getDay() === jsDay) {
+                        const dateKey = formatDateKey(curr);
+                        events.push({
+                            id: `sch-${subjectId}-${dateKey}-${pStart}`,
+                            type: 'school',
+                            subjectId: subjectId,
+                            title: sub.name,
+                            date: dateKey,
+                            time: `${PERIOD_TIMES[pStart]} - ${PERIOD_END_TIMES[pEnd]}`,
+                            note: `Tiết ${pStart}-${pEnd} • Phòng ${room}`
+                        });
+                    }
+                    curr.setDate(curr.getDate() + 1);
+                }
+            };
+
+            // 1. Các lý thuyết văn hóa học (Thứ 3 = 2)
+            addRange('vh7057', '2026-12-29', '2026-12-29', 2, 6, 10, 'Tg.801');
+            addRange('vh7057', '2027-01-05', '2027-01-26', 2, 6, 9, 'Tg.801');
+            addRange('vh7057', '2027-02-23', '2027-03-30', 2, 6, 9, 'Tg.801');
+
+            // 2. Chủ nghĩa xã hội khoa học (Thứ 3 = 2)
+            addRange('ct6003', '2026-12-29', '2027-01-05', 2, 1, 5, 'NVH');
+            addRange('ct6003', '2027-01-12', '2027-01-26', 2, 1, 4, 'NVH');
+            addRange('ct6003', '2027-02-23', '2027-03-02', 2, 1, 4, 'NVH');
+
+            // 3. Đường lối văn hóa văn nghệ (Thứ 5 = 4)
+            addRange('ct6006', '2027-03-11', '2027-04-15', 4, 1, 5, 'Tg.705');
+
+            // 5. Kinh tế chính trị Mác - Lênin (Thứ 3 = 2)
+            addRange('ct6002', '2027-03-16', '2027-04-27', 2, 1, 4, 'NVH');
+
+            // 6. Lịch sử văn hóa Việt Nam (Thứ 2 = 1)
+            addRange('vh6007', '2026-12-28', '2027-01-25', 1, 6, 8, 'Bg.201');
+            addRange('vh6007', '2027-02-22', '2027-04-26', 1, 6, 8, 'Bg.201');
+
+            // 7. Nhân học văn hóa (Thứ 2 = 1)
+            addRange('vh6014', '2026-12-28', '2027-01-25', 1, 1, 4, 'Tg.801');
+            addRange('vh6014', '2027-02-22', '2027-03-01', 1, 1, 4, 'Tg.801');
+            addRange('vh6014', '2027-03-08', '2027-03-08', 1, 1, 2, 'Tg.801');
+
+            // 8. Nhập môn văn hóa đối ngoại (Thứ 4 = 3)
+            addRange('vh6045', '2026-12-30', '2026-12-30', 3, 6, 10, 'Bg.108');
+            addRange('vh6045', '2027-01-06', '2027-01-27', 3, 6, 9, 'Bg.108');
+            addRange('vh6045', '2027-02-24', '2027-03-31', 3, 6, 9, 'Bg.108');
+
+            // 9. Phong tục tập quán Việt Nam (Thứ 5 = 4)
+            addRange('vh6017', '2027-03-18', '2027-04-22', 4, 6, 10, 'Tg.801');
+
+            // 10. Xã hội học văn hóa (Thứ 6 = 5)
+            addRange('vh6004', '2027-03-19', '2027-04-09', 5, 1, 5, 'Bg.307');
+            addRange('vh6004', '2027-04-23', '2027-04-30', 5, 1, 5, 'Bg.307');
+
+            return events;
+        }
+
+        // State
+        let currentDate = new Date(2026, 11, 28); // Bắt đầu từ 28/12/2026
+        let viewMonth = 11; // Tháng 12 (0-indexed)
+        let viewYear = 2026;
+        let selectedDateKey = '2026-12-28';
+        
+        const schoolEvents = generateSchoolEvents();
+        let userTasks = JSON.parse(localStorage.getItem('studyflow_tasks') || '[]');
+        let streakData = JSON.parse(localStorage.getItem('studyflow_streak') || '{"current": 0, "best": 0, "lastDate": "", "history": []}');
+
+        // ==========================================
+        // 2. HÀM TIỆN ÍCH NGÀY THÁNG
+        // ==========================================
+        function formatDateKey(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatDisplayDate(dateKey) {
+            const [y, m, d] = dateKey.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function getWeekdayName(dateKey) {
+            const d = new Date(dateKey);
+            const names = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+            return names[d.getDay()];
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        function updateCountdown() {
+            const today = new Date('2026-12-28'); // Mock current reference for schedule
+            const diff = Math.ceil((EXAM_DATE - today) / (1000 * 60 * 60 * 24));
+            document.getElementById('exam-countdown').textContent = `Còn ${diff} ngày đến kỳ thi (10/05/2027)`;
+        }
+
+        function getTodayKey() {
+            return formatDateKey(new Date());
+        }
+
+        function updateStreakUI() {
+            const todayKey = getTodayKey();
+            const isCheckedIn = streakData.lastDate === todayKey || (streakData.history && streakData.history.includes(todayKey));
+            
+            document.getElementById('header-streak-count').textContent = `${streakData.current} ngày`;
+            document.getElementById('card-streak-count').textContent = streakData.current;
+            document.getElementById('best-streak-count').textContent = streakData.best;
+
+            const btn = document.getElementById('checkin-btn');
+            const status = document.getElementById('checkin-status');
+
+            if (isCheckedIn) {
+                btn.textContent = '✓ Đã điểm danh';
+                btn.disabled = true;
+                btn.className = 'bg-emerald-100 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-default';
+                status.textContent = 'Tuyệt vời! Giữ vững phong độ nhé';
+                status.className = 'font-semibold text-emerald-600';
+            } else {
+                btn.textContent = 'Điểm danh ngay';
+                btn.disabled = false;
+                btn.className = 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition transform hover:scale-105 shrink-0';
+                status.textContent = 'Chưa điểm danh hôm nay';
+                status.className = 'font-medium text-amber-700';
+            }
+        }
+
+        function checkInToday() {
+            const todayKey = getTodayKey();
+            if (streakData.lastDate === todayKey) {
+                showToast('Hôm nay bạn đã điểm danh rồi!');
+                return;
+            }
+
+            // Tính ngày hôm qua để xem có giữ được chuỗi liên tiếp không
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            const yesterdayKey = formatDateKey(yesterday);
+
+            if (streakData.lastDate === yesterdayKey) {
+                streakData.current += 1;
+            } else {
+                streakData.current = 1;
+            }
+
+            if (streakData.current > streakData.best) {
+                streakData.best = streakData.current;
+            }
+
+            streakData.lastDate = todayKey;
+            if (!streakData.history) streakData.history = [];
+            if (!streakData.history.includes(todayKey)) {
+                streakData.history.push(todayKey);
+            }
+
+            localStorage.setItem('studyflow_streak', JSON.stringify(streakData));
+            updateStreakUI();
+            renderCalendar();
+            showToast(`🔥 Điểm danh thành công! Chuỗi học hiện tại: ${streakData.current} ngày liên tiếp.`);
+        }
+
+        // ==========================================
+        // 3. RENDER GIAO DIỆN LỊCH & CHI TIẾT
+        // ==========================================
+        function renderSubjectsTable() {
+            const tbody = document.getElementById('subjects-table-body');
+            const select = document.getElementById('task-subject');
+            tbody.innerHTML = '';
+            select.innerHTML = '';
+
+            SUBJECTS.forEach(s => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-indigo-50/40 transition">
+                        <td class="px-3 py-2.5 font-semibold text-slate-800 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${s.badge} shrink-0"></span>
+                            <span>${s.name}</span>
+                        </td>
+                        <td class="px-3 py-2.5 text-center font-medium text-slate-600">${s.credits}</td>
+                        <td class="px-3 py-2.5 text-xs font-mono text-slate-500">${s.room}</td>
+                        <td class="px-3 py-2.5 text-right">
+                            <button onclick="askAIToExplain('${s.name}')" class="text-xs font-bold text-white bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 px-3 py-1.5 rounded-lg shadow-sm transition">
+                                Giải thích AI
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                select.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+            });
+        }
+
+        function renderCalendar() {
+            const monthNames = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+            document.getElementById('current-month-year').textContent = `${monthNames[viewMonth]}, ${viewYear}`;
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(viewYear, viewMonth, 1);
+            const lastDay = new Date(viewYear, viewMonth + 1, 0);
+            
+            // Convert Sunday (0) to 6, Monday (1) to 0
+            let startOffset = firstDay.getDay() - 1;
+            if (startOffset < 0) startOffset = 6;
+
+            // Empty cells before start of month
+            for (let i = 0; i < startOffset; i++) {
+                grid.innerHTML += `<div class="bg-slate-50 min-h-[82px] sm:min-h-[96px]"></div>`;
+            }
+
+            // Days of month
+            for (let day = 1; day <= lastDay.getDate(); day++) {
+                const dateObj = new Date(viewYear, viewMonth, day);
+                const key = formatDateKey(dateObj);
+                const isSelected = key === selectedDateKey;
+                const isExam = key === '2027-05-10';
+
+                const daySchool = schoolEvents.filter(e => e.date === key);
+                const dayStudy = userTasks.filter(t => t.date === key && t.type === 'study');
+                const dayReview = userTasks.filter(t => t.date === key && t.type === 'review');
+                const isCheckedDay = streakData.history && streakData.history.includes(key);
+
+                let dotsHtml = '';
+                if (daySchool.length > 0) dotsHtml += `<span class="w-2 h-2 rounded-full bg-blue-500" title="${daySchool.length} môn trên trường"></span>`;
+                if (dayStudy.length > 0) dotsHtml += `<span class="w-2 h-2 rounded-full bg-emerald-500" title="${dayStudy.length} bài tự học"></span>`;
+                if (dayReview.length > 0) dotsHtml += `<span class="w-2 h-2 rounded-full bg-amber-500" title="${dayReview.length} bài ôn lặp lại"></span>`;
+                if (isExam) dotsHtml += `<span class="w-2 h-2 rounded-full bg-rose-500" title="Ngày thi"></span>`;
+
+                grid.innerHTML += `
+                    <div onclick="selectDate('${key}')" class="calendar-day cursor-pointer bg-white min-h-[82px] sm:min-h-[96px] p-1.5 sm:p-2 flex flex-col justify-between relative ${isSelected ? 'ring-2 ring-inset ring-indigo-600 bg-indigo-50/40' : ''} ${isExam ? 'bg-rose-50/60' : ''}">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs sm:text-sm font-semibold ${isSelected ? 'text-indigo-700' : isExam ? 'text-rose-600' : 'text-slate-700'}">${day}</span>
+                            <div class="flex items-center gap-1">
+                                ${isCheckedDay ? '<span class="text-[11px]" title="Đã điểm danh học ngày này">🔥</span>' : ''}
+                                ${isExam ? '<span class="text-[9px] font-bold bg-rose-500 text-white px-1.5 py-0.5 rounded">THI</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="space-y-1 mt-1 overflow-hidden">
+                            ${daySchool.slice(0, 2).map(e => `<div class="hidden sm:block text-[10px] leading-tight truncate bg-blue-50 text-blue-700 px-1 py-0.5 rounded border border-blue-100">${e.title}</div>`).join('')}
+                            ${dayStudy.length > 0 ? `<div class="hidden sm:block text-[10px] leading-tight truncate bg-emerald-50 text-emerald-700 px-1 py-0.5 rounded border border-emerald-100">+${dayStudy.length} Tự học</div>` : ''}
+                            ${dayReview.length > 0 ? `<div class="hidden sm:block text-[10px] leading-tight truncate bg-amber-50 text-amber-700 px-1 py-0.5 rounded border border-amber-100">Ôn: ${dayReview.length}</div>` : ''}
+                        </div>
+                        <div class="flex gap-1 mt-1 sm:hidden justify-center">${dotsHtml}</div>
+                    </div>
+                `;
+            }
+        }
+
+        function changeMonth(delta) {
+            viewMonth += delta;
+            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+            renderCalendar();
+        }
+
+        function selectDate(key) {
+            selectedDateKey = key;
+            renderCalendar();
+            renderSelectedDayDetails();
+        }
+
+        function renderSelectedDayDetails() {
+            document.getElementById('selected-day-weekday').textContent = getWeekdayName(selectedDateKey);
+            document.getElementById('selected-day-title').textContent = formatDisplayDate(selectedDateKey);
+
+            const container = document.getElementById('selected-day-events');
+            container.innerHTML = '';
+
+            const daySchool = schoolEvents.filter(e => e.date === selectedDateKey);
+            const dayTasks = userTasks.filter(t => t.date === selectedDateKey);
+
+            if (selectedDateKey === '2027-05-10') {
+                container.innerHTML += `
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">
+                        <div class="font-bold text-sm flex items-center gap-1.5">🎯 MỤC TIÊU KỲ THI (10/05/2027)</div>
+                        <p class="text-xs mt-1">Chúc bạn bình tĩnh, tự tin và đạt điểm cao tất cả các môn!</p>
+                    </div>
+                `;
+            }
+
+            if (daySchool.length === 0 && dayTasks.length === 0) {
+                container.innerHTML += `
+                    <div class="text-center py-8 text-slate-400">
+                        <i data-lucide="coffee" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm font-medium">Ngày trống! Không có lịch học.</p>
+                        <p class="text-xs mt-1">Bấm "Thêm lịch" để lên kế hoạch tự học.</p>
+                    </div>
+                `;
+            }
+
+            // School events
+            daySchool.forEach(e => {
+                container.innerHTML += `
+                    <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">Lịch trường</span>
+                            <span class="text-xs font-semibold text-blue-800">${e.time}</span>
+                        </div>
+                        <h4 class="font-semibold text-sm text-slate-800 mt-1.5">${e.title}</h4>
+                        <p class="text-xs text-slate-600 mt-0.5">${e.note}</p>
+                    </div>
+                `;
+            });
+
+            // User tasks & Spaced repetition reviews
+            dayTasks.forEach(t => {
+                const isReview = t.type === 'review';
+                const sub = SUBJECTS.find(s => s.id === t.subjectId) || { name: 'Môn học' };
+                const methodLabel = t.method || (isReview ? 'Active Recall & Spaced Repetition' : '10 phút đầu: Active Recall');
+                const missionHtml = t.mission ? `
+                    <div class="mt-2 p-2.5 rounded-lg bg-white/80 border border-slate-200/80 text-xs text-slate-700 space-y-1">
+                        <div class="font-bold text-indigo-700 flex items-center gap-1">
+                            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                            Phương pháp: ${methodLabel}
+                        </div>
+                        <p class="leading-relaxed">${t.mission}</p>
+                    </div>
+                ` : '';
+                const answerHtml = t.answer ? `
+                    <details class="mt-2 text-xs">
+                        <summary class="cursor-pointer font-semibold text-teal-700 hover:text-teal-800 select-none">
+                            👁️ Gập sách tự nhớ xong rồi mới bấm xem đáp án/từ khóa
+                        </summary>
+                        <div class="mt-1.5 p-2.5 rounded-lg bg-teal-50/90 border border-teal-200 text-teal-900 leading-relaxed">
+                            ${t.answer}
+                        </div>
+                    </details>
+                ` : '';
+
+                container.innerHTML += `
+                    <div class="p-3 rounded-xl border ${isReview ? 'bg-amber-50/70 border-amber-200' : 'bg-emerald-50/70 border-emerald-200'}">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isReview ? 'text-amber-700 bg-amber-100' : 'text-emerald-700 bg-emerald-100'}">
+                                ${isReview ? `Ôn lặp lại (+${t.interval} ngày)` : 'Tự học mới (Ngày 0)'}
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-semibold text-slate-600">${t.time}</span>
+                                <button onclick="deleteTask('${t.id}')" class="text-slate-400 hover:text-rose-500" title="Xóa mục này">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <h4 class="font-semibold text-sm text-slate-800 mt-1.5">${t.topic}</h4>
+                        <p class="text-xs text-slate-600 mt-0.5">${sub.name} • ${t.duration} phút</p>
+                        ${missionHtml}
+                        ${answerHtml}
+                    </div>
+                `;
+            });
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. THÊM LỊCH & THUẬT TOÁN SPACED REPETITION
+        // ==========================================
+        function openAddTaskModal() {
+            document.getElementById('task-date').value = selectedDateKey;
+            document.getElementById('add-task-modal').classList.remove('hidden');
+            document.getElementById('add-task-modal').classList.add('flex');
+        }
+
+        function closeAddTaskModal() {
+            document.getElementById('add-task-modal').classList.add('hidden');
+            document.getElementById('add-task-modal').classList.remove('flex');
+        }
+
+        function saveNewTask(e) {
+            e.preventDefault();
+            const startDateStr = document.getElementById('task-date').value;
+            const subjectId = document.getElementById('task-subject').value;
+            const topic = document.getElementById('task-topic').value.trim();
+            const answer = document.getElementById('task-answer').value.trim();
+            const time = document.getElementById('task-time').value;
+            const duration = document.getElementById('task-duration').value;
+
+            const baseId = Date.now().toString();
+
+            // 1. Lưu buổi học gốc (Ngày 0 - Áp dụng quy tắc 10 phút đầu)
+            userTasks.push({
+                id: `${baseId}-0`,
+                groupId: baseId,
+                type: 'study',
+                subjectId,
+                topic,
+                answer,
+                date: startDateStr,
+                time,
+                duration,
+                interval: 0,
+                method: 'Quy tắc 10 phút đầu (Active Recall)',
+                mission: '1) Đọc lướt 1 lần nắm khung sườn (không gạch chân cả trang). 2) Chốt 3–5 từ khóa/luận điểm cốt lõi. 3) Đóng sách, nói hoặc viết lại ý chính. 4) Mở sách/đáp án đối chiếu đúng sai, chỉ đọc lại đúng chỗ hụt.'
+            });
+
+            // 2. Tự động tạo các mốc lặp lại ngắt quãng kèm nhiệm vụ cụ thể đến trước 10/05/2027
+            const reviewSchedule = [
+                {
+                    days: 1,
+                    method: 'Active Recall (Gợi nhớ chủ động)',
+                    mission: 'KHÔNG đọc lại ngay! Gập tài liệu, lấy giấy trắng viết nhanh dàn ý/3-5 từ khóa bắt buộc và tự trả lời: bài này gồm mấy luận điểm? Sau đó mới mở đáp án bắt lỗ hổng.'
+                },
+                {
+                    days: 3,
+                    method: 'Feynman Technique (Giải thích bằng lời mình)',
+                    mission: 'Tự giảng lại khái niệm này như đang nói cho người chưa biết gì. Chỗ nào bị khựng, ấp úng hoặc phải dùng từ mơ hồ chính là chỗ chưa hiểu bản chất cần xem lại.'
+                },
+                {
+                    days: 7,
+                    method: 'Elaboration (Học sâu & Liên hệ)',
+                    mission: 'Tự hỏi "Tại sao?" và "Như thế nào?", nối ý kiến thức này với 1 ví dụ thực tế hoặc vẽ sơ đồ tư duy ngắn để não hiểu bản chất thay vì học vẹt từng câu.'
+                },
+                {
+                    days: 14,
+                    method: 'Interleaving (Học xen kẽ)',
+                    mission: 'Ôn câu này xen kẽ với 1-2 môn khác trong ngày để não không bị chai một kiểu tư duy. Tự viết lại đáp án từ trí nhớ trong 5 phút rồi đối chiếu.'
+                },
+                {
+                    days: 30,
+                    method: 'Active Recall + Mô phỏng phòng thi',
+                    mission: 'Đặt đồng hồ 5 phút, tự trình bày trọn vẹn như đang làm bài thi thật (không nhìn tài liệu), sau đó tự chấm điểm theo các từ khóa cốt lõi.'
+                },
+                {
+                    days: 60,
+                    method: 'Tổng ôn Feynman & Phản xạ nhanh',
+                    mission: 'Tóm tắt lại toàn bộ chủ đề trong đúng 1 phút bằng lời của mình và chỉ kiểm tra lại những chi tiết nhỏ dễ nhầm nhất.'
+                }
+            ];
+
+            const startDate = new Date(startDateStr);
+            let addedReviews = 0;
+
+            reviewSchedule.forEach(step => {
+                const reviewDate = new Date(startDate);
+                reviewDate.setDate(reviewDate.getDate() + step.days);
+                if (reviewDate < EXAM_DATE) {
+                    userTasks.push({
+                        id: `${baseId}-${step.days}`,
+                        groupId: baseId,
+                        type: 'review',
+                        subjectId,
+                        topic: `Ôn: ${topic}`,
+                        answer,
+                        date: formatDateKey(reviewDate),
+                        time,
+                        duration: Math.max(15, Math.round(duration / 2)),
+                        interval: step.days,
+                        method: step.method,
+                        mission: step.mission
+                    });
+                    addedReviews++;
+                }
+            });
+
+            localStorage.setItem('studyflow_tasks', JSON.stringify(userTasks));
+            closeAddTaskModal();
+            document.getElementById('task-topic').value = '';
+            document.getElementById('task-answer').value = '';
+            renderCalendar();
+            renderSelectedDayDetails();
+            showToast(`Đã thêm bài học & tự tạo ${addedReviews} lịch ôn Active Recall/Feynman!`);
+        }
+
+        function deleteTask(id) {
+            const target = userTasks.find(t => t.id === id);
+            if (!target) return;
+
+            if (target.type === 'study' && target.groupId) {
+                // Nếu xóa ngày học gốc (Ngày 0), xóa luôn toàn bộ các ngày ôn cộng thêm cùng groupId
+                const beforeCount = userTasks.length;
+                userTasks = userTasks.filter(t => t.groupId !== target.groupId);
+                const deletedCount = beforeCount - userTasks.length;
+                showToast(`Đã xóa bài học gốc và toàn bộ ${deletedCount - 1} ngày ôn đi kèm!`);
+            } else {
+                // Nếu chỉ xóa một ngày ôn lẻ thì chỉ xóa đúng ngày đó
+                userTasks = userTasks.filter(t => t.id !== id);
+                showToast('Đã xóa lịch ôn tập.');
+            }
+
+            localStorage.setItem('studyflow_tasks', JSON.stringify(userTasks));
+            renderCalendar();
+            renderSelectedDayDetails();
+        }
+
+        // ==========================================
+        // 5. TÍCH HỢP TRỢ LÝ AI (GEMINI API)
+        // ==========================================
+        function openAIModal() {
+            document.getElementById('ai-modal').classList.remove('hidden');
+            document.getElementById('ai-modal').classList.add('flex');
+        }
+
+        function closeAIModal() {
+            document.getElementById('ai-modal').classList.add('hidden');
+            document.getElementById('ai-modal').classList.remove('flex');
+        }
+
+        function appendAIMessage(role, htmlText) {
+            const box = document.getElementById('ai-chat-history');
+            if (role === 'user') {
+                box.innerHTML += `
+                    <div class="flex gap-3 justify-end">
+                        <div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-4 py-2.5 text-sm shadow-sm max-w-[85%]">
+                            ${htmlText}
+                        </div>
+                    </div>
+                `;
+            } else {
+                box.innerHTML += `
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="bot" class="w-4 h-4"></i>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none px-4 py-3 text-sm text-slate-700 shadow-sm max-w-[85%] leading-relaxed">
+                            ${htmlText}
+                        </div>
+                    </div>
+                `;
+            }
+            box.scrollTop = box.scrollHeight;
+            lucide.createIcons();
+        }
+
+        async function callGeminiAPI(prompt) {
+            const apiKey = ""; // Canvas tự động cung cấp khi chạy
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `Bạn là trợ lý học tập và sắp xếp thời khóa biểu thông minh cho sinh viên Việt Nam. 
+Sinh viên đang học các môn: Các lý thuyết văn hóa học, Chủ nghĩa xã hội khoa học, Đường lối văn hóa văn nghệ của Đảng CSVN, Kinh tế chính trị Mác-Lênin, Lịch sử văn hóa Việt Nam, Nhân học văn hóa, Nhập môn văn hóa đối ngoại, Phong tục tập quán Việt Nam, Xã hội học văn hóa. 
+Kỳ thi dự kiến ngày 10/05/2027.
+
+KIẾN THỨC CỐT LÕI ĐÃ NẠP (Giáo trình "Nhân học đại cương" - NXB Đại học Huế, 2016, PGS.TS. Nguyễn Văn Mạnh chủ biên):
+- Chương 1 (Những vấn đề chung): Nhân học (Anthropology = Anthropos + Logos) nghiên cứu tổng thể bản chất con người (sinh học & văn hóa/xã hội). 5 chuyên ngành: Nhân học hình thể/chủng tộc, Khảo cổ học, Nhân học ngôn ngữ, Nhân học văn hóa - xã hội, Nhân học ứng dụng. Phương pháp hàng đầu: điền dã thực địa (fieldwork), quan sát tham dự (emic - góc nhìn người trong cuộc & etic - người ngoài cuộc), so sánh đồng đại/lịch đại, định tính & định lượng (PRA). Các trường phái: Tiến hóa luận (Morgan, Tylor, Tân tiến hóa White/Steward), Chức năng luận (Malinowski, Radcliffe-Brown), Cấu trúc luận (Lévi-Strauss), Sinh thái văn hóa (Steward), Truyền bá luận/Vòng văn hóa (Graebner, Schmidt), Xô Viết.
+- Chương 2 (Nguồn gốc loài người): Bản chất con người là tổng hòa các quan hệ xã hội (Mác). Tiến hóa: Australopithecus (bé Taung, Lucy) -> Homo habilis (người khéo léo, chế tạo công cụ, 3-1.6 triệu năm) -> Homo erectus (người đứng thẳng, Java, Bắc Kinh, Thẩm Khuyên/Thẩm Hai) -> Neanderthal -> Homo sapiens (hiện đại). Động lực: lao động sáng tạo ra con người (Ăngghen) và đột biến sinh học.
+- Chương 3 (Chủng tộc): Quần thể người mang đặc trưng sinh lý hình thái di truyền (màu da, tóc, mắt, mũi, mặt, môi, tầm vóc, lớp lông thứ 3). 3 nguyên nhân hình thành: môi trường sống (quyết định), lai tạo, sống biệt lập. 4 đại chủng: Nêgrôit, Ôxtralôit, Môngôlôit, Ơrôpôit. Phê phán thuyết phân biệt chủng tộc (chủng tộc là sinh học, văn hóa/dân tộc là xã hội). Việt Nam thuộc tiểu chủng Môngôlôit phương Nam (2 nhóm: Nam Á và Anhđônêdiêng).
+- Chương 4 (Tộc người): 3 tiêu chí xác định dân tộc ở Việt Nam (1973/1979): chung ngôn ngữ, chung đặc điểm sinh hoạt văn hóa, có ý thức tự giác tộc người (quan trọng nhất). Việt Nam có 54 dân tộc. Các khối cộng đồng lịch sử: thị tộc mẫu hệ -> thị tộc phụ quyền -> bộ lạc -> bộ tộc -> dân tộc. 2 quá trình tộc người: phân ly và hòa hợp/cố kết (đồng hóa tự nhiên/cưỡng bức, cố kết, hòa hợp - xu hướng chủ đạo ở VN).
+- Chương 5 (Văn hóa tộc người): 2 chức năng với tộc người (quy ước & thông tin). 3 thuộc tính: phổ quát & đặc thù, vận động, cộng sinh. Các lý thuyết: Tương đối văn hóa (Boas, Herskovits), Giao lưu & tiếp biến văn hóa (acculturation; biểu tầng & cơ tầng - Phạm Đức Dương), Vùng văn hóa, Loại hình kinh tế - văn hóa. Lĩnh vực: Nghi lễ vòng đời (Van Gennep), Nhân học biểu tượng (Firth).
+- Chương 6 (Ngôn ngữ tộc người): Phương tiện giao tiếp, cái vỏ vật chất của tư duy (Mác). 4 phương tiện giao tiếp: cử chỉ, ngôn ngữ (hệ thống tín hiệu thứ 2), tín hiệu, biểu tượng. Việt Nam có 4 ngữ hệ chính: Nam Á (Việt-Mường, Môn-Khơme, Tày-Thái, Mông-Dao), Ka Đai, Nam Đảo (Malayo-Polynesia), Hán-Tạng (Hán, Tạng-Miến).
+
+Hãy trả lời ngắn gọn, súc tích, dễ hiểu, trình bày đẹp bằng gạch đầu dòng. Nếu sinh viên hỏi về Nhân học, hãy ưu tiên bám sát nội dung giáo trình trên.`;
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            try {
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "Xin lỗi, tôi chưa thể trả lời lúc này.";
+                // Chuyển markdown cơ bản sang HTML
+                return text.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+            } catch (err) {
+                return "Có lỗi kết nối tới AI. Vui lòng thử lại sau.";
+            }
+        }
+
+        async function sendAIMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            appendAIMessage('user', text);
+
+            const btn = document.getElementById('ai-send-btn');
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>`;
+            lucide.createIcons();
+
+            const reply = await callGeminiAPI(text);
+            appendAIMessage('ai', reply);
+
+            btn.disabled = false;
+            btn.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i><span>Gửi</span>`;
+            lucide.createIcons();
+        }
+
+        function askAIToExplain(subjectName) {
+            openAIModal();
+            const prompt = `Hãy tóm tắt trọng tâm cần nắm để thi đạt điểm cao môn "${subjectName}" và gợi ý 3 câu hỏi ôn tập quan trọng.`;
+            document.getElementById('ai-input').value = prompt;
+            sendAIMessage(new Event('submit'));
+        }
+
+        function aiOptimizeDay() {
+            openAIModal();
+            const daySchool = schoolEvents.filter(e => e.date === selectedDateKey);
+            const dayTasks = userTasks.filter(t => t.date === selectedDateKey);
+            
+            const schoolStr = daySchool.map(e => `${e.title} (${e.time})`).join(', ') || 'Không có lịch học trên trường';
+            const taskStr = dayTasks.map(t => `${t.topic} (${t.time})`).join(', ') || 'Chưa có lịch tự học';
+
+            const prompt = `Ngày ${formatDisplayDate(selectedDateKey)} (${getWeekdayName(selectedDateKey)}):
+- Lịch trên trường: ${schoolStr}
+- Lịch tự học/ôn tập đã xếp: ${taskStr}
+Hãy kiểm tra xem tôi có bị quá tải hoặc trùng giờ không, và gợi ý khung giờ tự học hợp lý nhất để vừa nhớ lâu vừa có thời gian nghỉ ngơi.`;
+
+            document.getElementById('ai-input').value = prompt;
+            sendAIMessage(new Event('submit'));
+        }
+
+        // Khởi chạy ứng dụng
+        window.onload = function () {
+            updateCountdown();
+            updateStreakUI();
+            renderSubjectsTable();
+            renderCalendar();
+            renderSelectedDayDetails();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
